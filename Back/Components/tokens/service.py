@@ -16,13 +16,13 @@ class TokensService:
     def __init__(self, tokens = []):
         self.tokens = tokens
 
-    def root(self):
-        return db.fastExec("""
+    async def root(self):
+        return await db.fastExec("""
             SELECT * FROM USERS
         """, returnsOneValue=False)
 
-    def getByUserId(self, userId: str):
-        tokens = db.fastExec("""
+    async def getByUserId(self, userId: str):
+        tokens = await db.fastExec("""
             SELECT * FROM USERS
             WHERE userId = ?
         """, (userId,), returnsOneValue=False)
@@ -30,23 +30,23 @@ class TokensService:
 
         raise fa.HTTPException(status_code=404)
         
-    def getByToken(self, token: str):
-        result = db.fastExec("""
+    async def getByToken(self, token: str):
+        result = await db.fastExec("""
             SELECT userId FROM tokens
             WHERE token = ?
         """, (token,))
         return result["userId"] if result else None
 
-    def create(self, userId):
+    async def create(self, userId):
         token = model.Token.create()
-        db.fastExec("""
+        await db.fastExec("""
             INSERT INTO tokens (token, userId) 
             VALUES (?, ?)
         """, (token.token, userId), True)
         return token.token
 
-    def delete(self, userId):
-        db.fastExec("""
+    async def delete(self, userId):
+        await db.fastExec("""
             DELETE FROM tokens
             WHERE userId = ?
         """, (userId,), True)

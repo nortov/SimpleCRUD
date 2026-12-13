@@ -1,3 +1,4 @@
+import aiosqlite
 import sqlite3
 
 class DataBase:
@@ -5,27 +6,28 @@ class DataBase:
         self.dbName = dbName
         self.fileName = fileName
 
-    def get_db(self):
-        conn = sqlite3.connect(self.fileName)
-        conn.row_factory = sqlite3.Row
+    async def get_db(self):
+        conn = await aiosqlite.connect(self.fileName)
+        conn.row_factory = aiosqlite.Row
         return conn
 
     def init_db(self, schema):
-        conn = self.get_db()
+        conn = sqlite3.connect(self.fileName)
+        try:
+            conn.execute(schema)
 
-        conn.execute(schema)
+            conn.commit()
+        finally:
+            conn.close()
 
-        conn.commit()
-        conn.close()
+    async def fastExec(self, req, reqTuple = (), needCommit = False, returnsOneValue = True):
+        conn = await self.get_db()
+        try:
+            exec = await conn.execute(req, reqTuple)
+            if needCommit: await conn.commit()
 
-    def fastExec(self, req, reqTuple = (), needCommit = False, returnsOneValue = True):
-        conn = self.get_db()
-
-        exec = conn.execute(req, reqTuple)
-        if needCommit: conn.commit()
-
-        if returnsOneValue: exec = exec.fetchone()
-        else: exec = [dict(row) for row in exec.fetchall()]
-
-        conn.close()
+            if returnsOneValue: exec = await exec.fetchone()
+            else: exec = [dict(row) for row in await exec.fetchall()]
+        finally:
+            await conn.close()
         return exec

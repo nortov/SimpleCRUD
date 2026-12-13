@@ -25,13 +25,13 @@ class UsersService:
     def __init__(self, users):
         self.users = users
 
-    def root(self):
-        return db.fastExec("""
+    async def root(self):
+        return await db.fastExec("""
             SELECT * FROM USERS
         """, returnsOneValue=False)
 
-    def getById(self, id: str, legacy = False, raiseException = True):
-        user = db.fastExec("""
+    async def getById(self, id: str, legacy = False, raiseException = True):
+        user = await db.fastExec("""
             SELECT * FROM USERS
             WHERE id = ?
         """, (id,))
@@ -41,8 +41,8 @@ class UsersService:
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
 
-    def getByName(self, name: str, legacy = False, raiseException = True):
-        user = db.fastExec("""
+    async def getByName(self, name: str, legacy = False, raiseException = True):
+        user = await db.fastExec("""
             SELECT * FROM USERS
             WHERE LOWER(name) = LOWER(?)
         """, (name,))
@@ -52,26 +52,23 @@ class UsersService:
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
 
-    def getMe(self, req: fa.Request):
-        return self.getById(req.state.userId)
+    async def getMe(self, req: fa.Request):
+        return await self.getById(req.state.userId)
 
-    def universalGet (self, value: str):
-        result = self.getById(value, raiseException = False) or self.getByName(value, raiseException = False)
+    async def universalGet (self, value: str):
+        result = await self.getById(value, raiseException = False) or await self.getByName(value, raiseException = False)
         if result: return result
         raise fa.HTTPException(status_code=404)
 
     async def create(self, data: UserCreate, res: fa.Response):
         data = data.model_dump()
 
-        if self.getByName(data["name"], True):
+        if await self.getByName(data["name"], True):
             raise fa.HTTPException(status_code=409, detail = "Already exists")
         
         user = model.User.create(data["name"], hasher.hash(data["password"]))
 
-        
-        await tokensService.create(user.id)
-
-        db.fastExec(
+        await db.fastExec(
             """
             INSERT INTO users (id, name, password)
             VALUES (?, ?, ?)
@@ -83,16 +80,16 @@ class UsersService:
 
         res.set_cookie(key="token", value=token)
 
-        return self.getById(user.id)
+        return await self.getById(user.id)
 
     async def login(self, data: UserLogin, res: fa.Response):
         data = data.model_dump()
-        user = self.getByName(data["name"])
+        user = await self.getByName(data["name"])
 
         if not hasher.verify(data["password"], user.password): 
             raise fa.HTTPException(status_code=403)
 
-        token = tokensService.create(user.id)
+        token = await tokensService.create(user.id)
 
         res.set_cookie(key="token", value=token)
         return token
@@ -104,7 +101,7 @@ class UsersService:
 
     async def patch(self, req: fa.Request, data: UserPatch):
         data = data.model_dump()
-        user = self.getById(req.state.userId)
+        user = await self.getById(req.state.userId)
 
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
 
@@ -115,7 +112,7 @@ class UsersService:
                 data["password"] = hasher.hash(data["password"])
 
         if user.update(data):
-            db.fastExec(
+            await db.fastExec(
                 """
                     UPDATE USERS
                     SET name = ?,
@@ -127,23 +124,23 @@ class UsersService:
             )
 
         print(str(req.cookies.get("token")))
-        return self.getById(req.state.userId)
+        return await self.getById(req.state.userId)
 
     async def delete(self, deletingWhat, req: fa.Request):
-        user = self.getById(req.state.userId)
+        user = await self.getById(req.state.userId)
 
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
 
         if deletingWhat == "tokens":
-            tokensService.delete(user.id)
+            await tokensService.delete(user.id)
             return fa.Response(status_code=204)
 
         if deletingWhat == "user":
-            db.fastExec("""
+            await db.fastExec("""
                 DELETE FROM USERS
                 WHERE id = ?
             """, (user.id,), needCommit=True)
-            tokensService.delete(user.id)
+            await tokensService.delete(user.id)
             return fa.Response(status_code=204)
 
         raise fa.HTTPException(status_code=404, detail="Wrong deleting type")
