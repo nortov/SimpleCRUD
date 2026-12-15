@@ -1,7 +1,19 @@
 from datetime import datetime
 import uuid
+from sqlalchemy import *
+from sqlalchemy.orm import *
 
-class User:
+Base = declarative_base()
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(String, primary_key=True)
+    name = Column(String, unique=True)
+    password = Column(String)
+    createdAt = Column(DateTime, server_default=func.now())
+    updatedAt = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
     def __init__ (self, id, name, password, createdAt, updatedAt):
         self.id = id
         self.name = name

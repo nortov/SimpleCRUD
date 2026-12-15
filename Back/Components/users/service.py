@@ -1,51 +1,42 @@
 import fastapi as fa
-import uuid
 from . import model
 from ..tokens.service import TokensService
 import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
 import database.database as db
+from sqlalchemy import *
+from sqlalchemy.orm import *
+
+Base = declarative_base()
+engine = create_engine("sqlite:///users.db")
+Session = sessionmaker(bind=engine)
+session = Session()
+
+User = model.User
+
+Base.metadata.drop_all(engine)
+Base.metadata.create_all(engine)
 
 tokensService = TokensService([])
 hasher = pwdlib.PasswordHash.recommended()
-
-db = db.DataBase("users", "users.db")
-
-db.init_db("""
-    CREATE TABLE IF NOT EXISTS users (
-        id TEXT PRIMARY KEY,
-        name TEXT UNIQUE NOT NULL,
-        password TEXT NOT NULL,
-        createdAt TEXT DEFAULT CURRENT_TIMESTAMP,
-        updatedAt TEXT DEFAULT CURRENT_TIMESTAMP
-    )
-""")
 
 class UsersService:
     def __init__(self, users):
         self.users = users
 
     def root(self):
-        return db.fastExec("""
-            SELECT * FROM USERS
-        """, returnsOneValue=False)
+        return session.query(User).all()
 
-    def getById(self, id: str, legacy = False, raiseException = True):
-        user = db.fastExec("""
-            SELECT * FROM USERS
-            WHERE id = ?
-        """, (id,))
+    def getById(self, userId: str, legacy = False, raiseException = True):
+        user = session.query(User).filter_by(id = userId).first()
 
         if user: return model.User.newInit(user)
 
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
 
-    def getByName(self, name: str, legacy = False, raiseException = True):
-        user = db.fastExec("""
-            SELECT * FROM USERS
-            WHERE LOWER(name) = LOWER(?)
-        """, (name,))
+    def getByName(self, userName: str, legacy = False, raiseException = True):
+        user = session.query(User).filter_by(name = userName).first()
         
         if user: return model.User.newInit(user)
 
@@ -68,16 +59,9 @@ class UsersService:
         
         user = model.User.create(data["name"], hasher.hash(data["password"]))
 
-        
-        await tokensService.create(user.id)
+        print(user)
 
-        db.fastExec(
-            """
-            INSERT INTO users (id, name, password)
-            VALUES (?, ?, ?)
-            """,
-            (str(user.id), user.name, user.password), True
-        )
+        await tokensService.create(user.id)
 
         token = await tokensService.create(user.id)
 
