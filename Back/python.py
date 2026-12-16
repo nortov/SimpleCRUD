@@ -1,10 +1,12 @@
 import fastapi as fa
 import fastapi.middleware.cors
-import database.database as db
 from Components.users.router import router
-db = db.DataBase("users", "users.db")
+from database.database import *
 
 app = fa.FastAPI()
+
+Base.metadata.drop_all(engine)
+Base.metadata.create_all(engine)
 
 app.add_middleware(
     fa.middleware.cors.CORSMiddleware,

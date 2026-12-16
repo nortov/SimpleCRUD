@@ -1,52 +1,42 @@
 import fastapi as fa
 import uuid
 from . import model
-from database.database import DataBase as db
+from database.database import *
 
-db = db("tokens", "tokens.db")
+fastExec = DataBase.fastExec
 
-db.init_db("""
-    CREATE TABLE IF NOT EXISTS tokens (
-        token TEXT PRIMARY KEY,
-        userId TEXT NOT NULL
-    );
-""")
+Token = model.Token
 
 class TokensService:
     def __init__(self, tokens = []):
         self.tokens = tokens
 
     def root(self):
-        return db.fastExec("""
-            SELECT * FROM USERS
-        """, returnsOneValue=False)
+        return session.query(Token).all()
 
     def getByUserId(self, userId: str):
-        tokens = db.fastExec("""
-            SELECT * FROM USERS
-            WHERE userId = ?
-        """, (userId,), returnsOneValue=False)
-        if tokens: return tokens
+        token = session.query(Token).filter_by(userId=userId).all()
+        if token: return token
 
         raise fa.HTTPException(status_code=404)
         
-    def getByToken(self, token: str):
-        result = db.fastExec("""
-            SELECT userId FROM tokens
-            WHERE token = ?
-        """, (token,))
-        return result["userId"] if result else None
+    def getByToken(self, token: str, returns404 = False):
+        token = session.query(Token).filter_by(token=token).first()
+        if token: return token.userId
+        
+        if returns404: raise fa.HTTPException(status_code=404)
+        return False
 
     def create(self, userId):
-        token = model.Token.create()
-        db.fastExec("""
-            INSERT INTO tokens (token, userId) 
-            VALUES (?, ?)
-        """, (token.token, userId), True)
+        token = model.Token.create(userId)
+        session.add(token)
+        session.commit()
         return token.token
 
     def delete(self, userId):
-        db.fastExec("""
-            DELETE FROM tokens
-            WHERE userId = ?
-        """, (userId,), True)
+        tokens = self.getByUserId(userId)
+
+        for token in tokens:
+            session.delete(token)
+
+        session.commit()

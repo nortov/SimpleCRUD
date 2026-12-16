@@ -3,19 +3,9 @@ from . import model
 from ..tokens.service import TokensService
 import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
-import database.database as db
-from sqlalchemy import *
-from sqlalchemy.orm import *
-
-Base = declarative_base()
-engine = create_engine("sqlite:///users.db")
-Session = sessionmaker(bind=engine)
-session = Session()
+from database.database import *
 
 User = model.User
-
-Base.metadata.drop_all(engine)
-Base.metadata.create_all(engine)
 
 tokensService = TokensService([])
 hasher = pwdlib.PasswordHash.recommended()
@@ -62,8 +52,6 @@ class UsersService:
         session.add(user)
         session.commit()
         session.refresh(user)
-
-        tokensService.create(user.id)
 
         token = tokensService.create(user.id)
 
@@ -117,13 +105,13 @@ class UsersService:
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
 
         if deletingWhat == "tokens":
-            tokensService.delete(user.id)
+            user.tokens.clear()
             return fa.Response(status_code=204)
 
         if deletingWhat == "user":
             session.delete(user)
-            session.commit()
-            tokensService.delete(user.id)
             return fa.Response(status_code=204)
+
+        session.commit()
 
         raise fa.HTTPException(status_code=404, detail="Wrong deleting type")

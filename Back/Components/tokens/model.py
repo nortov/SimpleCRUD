@@ -1,13 +1,21 @@
 from datetime import datetime
+from database.database import *
 import uuid
 
-class Token:
-    def __init__(self, token):
-        self.token = token
+class Token(Base):
+    __tablename__ = "tokens"
+
+    token = Column(String, primary_key=True)
+    userId = Column(String, ForeignKey("users.id"))
+
+    user = relationship(
+        "User",
+        back_populates="tokens",
+    )
 
     @classmethod
-    def create (cls):
-        return cls(str(uuid.uuid8()))
+    def create (cls, userId: str):
+        return cls(token=str(uuid.uuid8()), userId=userId)
 
     # # def update (self, data):
     # #     canBeEdited = []

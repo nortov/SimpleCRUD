@@ -2,8 +2,7 @@ from datetime import datetime
 import uuid
 from sqlalchemy import *
 from sqlalchemy.orm import *
-
-Base = declarative_base()
+from database.database import *
 
 class User(Base):
     __tablename__ = "users"
@@ -13,6 +12,12 @@ class User(Base):
     password = Column(String)
     createdAt = Column(DateTime, server_default=func.now())
     updatedAt = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    tokens = relationship(
+        "Token",
+        back_populates="user",
+        cascade="all, delete-orphan"
+    )
 
     @classmethod
     def create (cls, name, password):

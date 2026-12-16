@@ -1,4 +1,11 @@
 import sqlite3
+from sqlalchemy import *
+from sqlalchemy.orm import *
+
+Base = declarative_base()
+engine = create_engine("sqlite:///users.db")
+Session = sessionmaker(bind=engine)
+session = Session()
 
 class DataBase:
     def __init__(self, dbName = "database", fileName = "filename.db"):
