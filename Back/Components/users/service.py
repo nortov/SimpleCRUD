@@ -30,7 +30,7 @@ class UsersService:
     def getById(self, userId: str, legacy = False, raiseException = True):
         user = session.query(User).filter_by(id = userId).first()
 
-        if user: return model.User.newInit(user)
+        if user: return user
 
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
@@ -38,7 +38,7 @@ class UsersService:
     def getByName(self, userName: str, legacy = False, raiseException = True):
         user = session.query(User).filter_by(name = userName).first()
         
-        if user: return model.User.newInit(user)
+        if user: return user
 
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
@@ -59,15 +59,17 @@ class UsersService:
         
         user = model.User.create(data["name"], hasher.hash(data["password"]))
 
-        print(user)
+        session.add(user)
+        session.commit()
+        session.refresh(user)
 
-        await tokensService.create(user.id)
+        tokensService.create(user.id)
 
-        token = await tokensService.create(user.id)
+        token = tokensService.create(user.id)
 
         res.set_cookie(key="token", value=token)
 
-        return self.getById(user.id)
+        return user
 
     async def login(self, data: UserLogin, res: fa.Response):
         data = data.model_dump()
@@ -89,9 +91,13 @@ class UsersService:
     async def patch(self, req: fa.Request, data: UserPatch):
         data = data.model_dump()
         user = self.getById(req.state.userId)
+        userByName = self.getByName(data.get("name"), raiseException=False, legacy=True)
 
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
-
+        if userByName: userByName = userByName.name
+        if userByName and userByName != user.name:
+            raise fa.HTTPException(status_code=409)
+        
         if data.get("password") != None:
             if hasher.verify(data["password"], user.password):
                 data.pop("password")
@@ -99,19 +105,11 @@ class UsersService:
                 data["password"] = hasher.hash(data["password"])
 
         if user.update(data):
-            db.fastExec(
-                """
-                    UPDATE USERS
-                    SET name = ?,
-                        password = ?,
-                        updatedAt = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                """,
-                (user.name, user.password, user.id), True
-            )
+            session.commit()
+            session.refresh(user)
 
         print(str(req.cookies.get("token")))
-        return self.getById(req.state.userId)
+        return user
 
     async def delete(self, deletingWhat, req: fa.Request):
         user = self.getById(req.state.userId)
@@ -123,10 +121,8 @@ class UsersService:
             return fa.Response(status_code=204)
 
         if deletingWhat == "user":
-            db.fastExec("""
-                DELETE FROM USERS
-                WHERE id = ?
-            """, (user.id,), needCommit=True)
+            session.delete(user)
+            session.commit()
             tokensService.delete(user.id)
             return fa.Response(status_code=204)
 

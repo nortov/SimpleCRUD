@@ -14,27 +14,12 @@ class User(Base):
     createdAt = Column(DateTime, server_default=func.now())
     updatedAt = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
-    def __init__ (self, id, name, password, createdAt, updatedAt):
-        self.id = id
-        self.name = name
-        self.password = password
-        self.createdAt = createdAt
-        self.updatedAt = updatedAt
-
-    @classmethod
-    def newInit (cls, data):
-        user = cls(
-            data["id"],
-            data["name"],
-            data["password"],
-            data["createdAt"],
-            data["updatedAt"]
-        )
-        return user
-
     @classmethod
     def create (cls, name, password):
-        return cls(str(uuid.uuid8()), name, password, datetime.now().strftime("%d.%m.%Y %H:%M:%S"), datetime.now().strftime("%d.%m.%Y %H:%M:%S"))
+        return cls(
+            id=str(uuid.uuid8()),
+            name=name,
+            password=password)
 
     def updatedAtUpdate (self):
         self.updatedAt = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
@@ -47,8 +32,6 @@ class User(Base):
             if key in canBeEdited and data[key] != None:
                 if getattr(self, key) != data[key]: changed = True
                 setattr(self, key, data[key])
-
-        if updateUpdatedAt and changed: self.updatedAtUpdate()
 
         if returnsUser: return self       
         return changed

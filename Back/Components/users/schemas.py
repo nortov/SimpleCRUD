@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from datetime import datetime
 
 class UserCreate(BaseModel):
     name: str = Field(min_length=3, max_length=32)
@@ -15,5 +16,5 @@ class UserPatch(BaseModel):
 class UserPublic(BaseModel):
     id: str
     name: str
-    createdAt: str
-    updatedAt: str
+    createdAt: datetime
+    updatedAt: datetime
