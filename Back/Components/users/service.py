@@ -14,8 +14,10 @@ class UsersService:
     def __init__(self, users):
         self.users = users
 
-    def root(self):
-        return session.query(User).all()
+    def root(self, limit: int = 50):
+        if limit <= 0: raise fa.HTTPException(status_code=400)
+        if limit > 100: raise fa.HTTPException(status_code=400)
+        return session.query(User).limit(limit).all()
 
     def getById(self, userId: str, legacy = False, raiseException = True):
         user = session.query(User).filter_by(id = userId).first()
@@ -34,7 +36,10 @@ class UsersService:
         if raiseException: raise fa.HTTPException(status_code=404)
 
     def getMe(self, req: fa.Request):
-        return self.getById(req.state.userId)
+        user = self.getById(req.state.userId)
+        for token in user.tokens:
+            print(vars(token))
+        return user
 
     def universalGet (self, value: str):
         result = self.getById(value, raiseException = False) or self.getByName(value, raiseException = False)

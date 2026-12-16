@@ -3,17 +3,25 @@ import fastapi.middleware.cors
 from Components.users.router import router
 from database.database import *
 
-app = fa.FastAPI()
+def main(
+    dropDbWhenStarts: bool = False, 
+    cors: bool = True, 
+    originsCors: list = ["http://localhost:5173"]
+    ):
+    app = fa.FastAPI()
+    
+    if dropDbWhenStarts: Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
 
-Base.metadata.drop_all(engine)
-Base.metadata.create_all(engine)
+    if cors: app.add_middleware(
+        fa.middleware.cors.CORSMiddleware,
+        allow_origins = originsCors,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"]
+    )
 
-app.add_middleware(
-    fa.middleware.cors.CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
+    app.include_router(router, prefix="/api/users")
+    return app
 
-app.include_router(router, prefix="/api/users")
+app = main(dropDbWhenStarts=False, cors=True)

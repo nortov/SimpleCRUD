@@ -3,7 +3,7 @@ from sqlalchemy import *
 from sqlalchemy.orm import *
 
 Base = declarative_base()
-engine = create_engine("sqlite:///users.db")
+engine = create_engine("sqlite:///crud.db")
 Session = sessionmaker(bind=engine)
 session = Session()
 
