@@ -3,11 +3,10 @@ from . import model
 from ..tokens.service import TokensService
 import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
-import database.database as db
-from ..tokens.dbservice import db as tokensDb
+from database.database import GlobalDB
 from .dbservice import UsersDbService
 
-tokensService = TokensService(tokensDb)
+tokensService = TokensService(GlobalDB)
 hasher = pwdlib.PasswordHash.recommended()
 
 class UsersService:

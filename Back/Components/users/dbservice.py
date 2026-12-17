@@ -1,7 +1,6 @@
-import database.database as db
+from database.database import GlobalDB
 
-
-db = db.DataBase("users", "users.db")
+db = GlobalDB
 
 db.init_db("""
     CREATE TABLE IF NOT EXISTS users (

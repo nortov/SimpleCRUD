@@ -31,3 +31,5 @@ class DataBase:
         finally:
             await conn.close()
         return exec
+
+GlobalDB = DataBase("crud", "crud.db")

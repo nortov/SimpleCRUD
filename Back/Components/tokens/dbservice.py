@@ -1,6 +1,6 @@
 import database.database as db
 
-db = db.DataBase("tokens", "tokens.db")
+db = db.GlobalDB
 
 db.init_db("""
     CREATE TABLE IF NOT EXISTS tokens (
