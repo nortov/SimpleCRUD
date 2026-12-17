@@ -1,11 +1,21 @@
 import sqlite3
 from sqlalchemy import *
 from sqlalchemy.orm import *
+from sqlalchemy.ext.asyncio import *
 
 Base = declarative_base()
-engine = create_engine("sqlite:///crud.db")
-Session = sessionmaker(bind=engine)
-session = Session()
+engine = create_async_engine("sqlite+aiosqlite:///crud.db")
+Session = async_sessionmaker(bind=engine)
+
+async def getSession():
+    async with Session() as session:
+        yield session
+
+async def initDb(dropDbWhenStarts: bool = False):
+    async with engine.begin() as conn:
+        if dropDbWhenStarts:
+            await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
 
 # снизу легаси хуйня если она тебе надо то свапни ветку потому что тут она тебе не надо
 

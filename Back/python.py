@@ -10,8 +10,7 @@ def main(
     ):
     app = fa.FastAPI()
     
-    if dropDbWhenStarts: Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+    # @app.on_event("startup")
 
     if cors: app.add_middleware(
         fa.middleware.cors.CORSMiddleware,
