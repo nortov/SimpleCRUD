@@ -3,6 +3,7 @@ from . import model
 from ..tokens.service import TokensService
 import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
+from .dbservice import UsersDbService
 from database.database import *
 
 User = model.User
@@ -11,52 +12,50 @@ tokensService = TokensService([])
 hasher = pwdlib.PasswordHash.recommended()
 
 class UsersService:
-    def __init__(self, users):
-        self.users = users
+    def __init__(self, session, model):
+        self.dbService = UsersDbService(session, model)
 
-    def root(self, limit: int = 50):
+    async def root(self, limit: int = 50):
         if limit <= 0: raise fa.HTTPException(status_code=400)
         if limit > 100: raise fa.HTTPException(status_code=400)
-        return session.query(User).limit(limit).all()
+        return await self.dbService.getAll(limit)
 
-    def getById(self, userId: str, legacy = False, raiseException = True):
-        user = session.query(User).filter_by(id = userId).first()
+    async def getById(self, userId: str, legacy = False, raiseException = True):
+        user = await self.dbService.getById(userId)
 
         if user: return user
 
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
 
-    def getByName(self, userName: str, legacy = False, raiseException = True):
-        user = session.query(User).filter_by(name = userName).first()
+    async def getByName(self, userName: str, legacy = False, raiseException = True):
+        user = await self.dbService.getByName(userName)
         
         if user: return user
 
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
 
-    def getMe(self, req: fa.Request):
-        user = self.getById(req.state.userId)
+    async def getMe(self, req: fa.Request):
+        user = await self.getById(req.state.userId)
         for token in user.tokens:
             print(vars(token))
         return user
 
-    def universalGet (self, value: str):
-        result = self.getById(value, raiseException = False) or self.getByName(value, raiseException = False)
+    async def universalGet (self, value: str):
+        result = await self.getById(value, raiseException = False) or await self.getByName(value, raiseException = False)
         if result: return result
         raise fa.HTTPException(status_code=404)
 
     async def create(self, data: UserCreate, res: fa.Response):
         data = data.model_dump()
 
-        if self.getByName(data["name"], True):
+        if await self.getByName(data["name"], True):
             raise fa.HTTPException(status_code=409, detail = "Already exists")
         
         user = model.User.create(data["name"], hasher.hash(data["password"]))
 
-        session.add(user)
-        session.commit()
-        session.refresh(user)
+        await self.dbService.create(user)
 
         token = tokensService.create(user.id)
 
@@ -66,7 +65,7 @@ class UsersService:
 
     async def login(self, data: UserLogin, res: fa.Response):
         data = data.model_dump()
-        user = self.getByName(data["name"])
+        user = await self.getByName(data["name"])
 
         if not hasher.verify(data["password"], user.password): 
             raise fa.HTTPException(status_code=403)
@@ -83,8 +82,8 @@ class UsersService:
 
     async def patch(self, req: fa.Request, data: UserPatch):
         data = data.model_dump()
-        user = self.getById(req.state.userId)
-        userByName = self.getByName(data.get("name"), raiseException=False, legacy=True)
+        user = await self.getById(req.state.userId)
+        userByName = await self.getByName(data.get("name"), raiseException=False, legacy=True)
 
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
         if userByName: userByName = userByName.name
@@ -98,23 +97,23 @@ class UsersService:
                 data["password"] = hasher.hash(data["password"])
 
         if user.update(data):
-            session.commit()
-            session.refresh(user)
+            await self.dbService.update(user)
 
         print(str(req.cookies.get("token")))
         return user
 
     async def delete(self, deletingWhat, req: fa.Request):
-        user = self.getById(req.state.userId)
+        user = await self.getById(req.state.userId)
 
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
 
         if deletingWhat == "tokens":
             user.tokens.clear()
+            session.commit()
             return fa.Response(status_code=204)
 
         if deletingWhat == "user":
-            session.delete(user)
+            await self.dbService.delete(user)
             return fa.Response(status_code=204)
 
         session.commit()
