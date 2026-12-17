@@ -3,8 +3,6 @@ import uuid
 from . import model
 from database.database import *
 
-fastExec = DataBase.fastExec
-
 Token = model.Token
 
 class TokensService:

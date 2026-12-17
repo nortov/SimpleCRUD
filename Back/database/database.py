@@ -7,32 +7,34 @@ engine = create_engine("sqlite:///crud.db")
 Session = sessionmaker(bind=engine)
 session = Session()
 
-class DataBase:
-    def __init__(self, dbName = "database", fileName = "filename.db"):
-        self.dbName = dbName
-        self.fileName = fileName
+# снизу легаси хуйня если она тебе надо то свапни ветку потому что тут она тебе не надо
 
-    def get_db(self):
-        conn = sqlite3.connect(self.fileName)
-        conn.row_factory = sqlite3.Row
-        return conn
+# class DataBase:
+#     def __init__(self, dbName = "database", fileName = "filename.db"):
+#         self.dbName = dbName
+#         self.fileName = fileName
 
-    def init_db(self, schema):
-        conn = self.get_db()
+#     def get_db(self):
+#         conn = sqlite3.connect(self.fileName)
+#         conn.row_factory = sqlite3.Row
+#         return conn
 
-        conn.execute(schema)
+#     def init_db(self, schema):
+#         conn = self.get_db()
 
-        conn.commit()
-        conn.close()
+#         conn.execute(schema)
 
-    def fastExec(self, req, reqTuple = (), needCommit = False, returnsOneValue = True):
-        conn = self.get_db()
+#         conn.commit()
+#         conn.close()
 
-        exec = conn.execute(req, reqTuple)
-        if needCommit: conn.commit()
+#     def fastExec(self, req, reqTuple = (), needCommit = False, returnsOneValue = True):
+#         conn = self.get_db()
 
-        if returnsOneValue: exec = exec.fetchone()
-        else: exec = [dict(row) for row in exec.fetchall()]
+#         exec = conn.execute(req, reqTuple)
+#         if needCommit: conn.commit()
 
-        conn.close()
-        return exec
+#         if returnsOneValue: exec = exec.fetchone()
+#         else: exec = [dict(row) for row in exec.fetchall()]
+
+#         conn.close()
+#         return exec
