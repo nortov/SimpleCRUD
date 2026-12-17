@@ -1,40 +1,24 @@
 import fastapi as fa
-import uuid
 from . import model
 from ..tokens.service import TokensService
 import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
 import database.database as db
+from ..tokens.dbservice import db as tokensDb
+from .dbservice import UsersDbService
 
-tokensService = TokensService([])
+tokensService = TokensService(tokensDb)
 hasher = pwdlib.PasswordHash.recommended()
 
-db = db.DataBase("users", "users.db")
-
-db.init_db("""
-    CREATE TABLE IF NOT EXISTS users (
-        id TEXT PRIMARY KEY,
-        name TEXT UNIQUE NOT NULL,
-        password TEXT NOT NULL,
-        createdAt TEXT DEFAULT CURRENT_TIMESTAMP,
-        updatedAt TEXT DEFAULT CURRENT_TIMESTAMP
-    )
-""")
-
 class UsersService:
-    def __init__(self, users):
-        self.users = users
+    def __init__(self, db):
+        self.dbService = UsersDbService(db)
 
     async def root(self):
-        return await db.fastExec("""
-            SELECT * FROM USERS
-        """, returnsOneValue=False)
+        return await self.dbService.getAll()
 
     async def getById(self, id: str, legacy = False, raiseException = True):
-        user = await db.fastExec("""
-            SELECT * FROM USERS
-            WHERE id = ?
-        """, (id,))
+        user = await self.dbService.getById(id)
 
         if user: return model.User.newInit(user)
 
@@ -42,10 +26,7 @@ class UsersService:
         if raiseException: raise fa.HTTPException(status_code=404)
 
     async def getByName(self, name: str, legacy = False, raiseException = True):
-        user = await db.fastExec("""
-            SELECT * FROM USERS
-            WHERE LOWER(name) = LOWER(?)
-        """, (name,))
+        user = await self.dbService.getByName(name)
         
         if user: return model.User.newInit(user)
 
@@ -68,13 +49,7 @@ class UsersService:
         
         user = model.User.create(data["name"], hasher.hash(data["password"]))
 
-        await db.fastExec(
-            """
-            INSERT INTO users (id, name, password)
-            VALUES (?, ?, ?)
-            """,
-            (str(user.id), user.name, user.password), True
-        )
+        await self.dbService.create(user)
 
         token = await tokensService.create(user.id)
 
@@ -112,16 +87,7 @@ class UsersService:
                 data["password"] = hasher.hash(data["password"])
 
         if user.update(data):
-            await db.fastExec(
-                """
-                    UPDATE USERS
-                    SET name = ?,
-                        password = ?,
-                        updatedAt = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                """,
-                (user.name, user.password, user.id), True
-            )
+            await self.dbService.update(user)
 
         print(str(req.cookies.get("token")))
         return await self.getById(req.state.userId)
@@ -136,10 +102,7 @@ class UsersService:
             return fa.Response(status_code=204)
 
         if deletingWhat == "user":
-            await db.fastExec("""
-                DELETE FROM USERS
-                WHERE id = ?
-            """, (user.id,), needCommit=True)
+            await self.dbService.delete(user)
             await tokensService.delete(user.id)
             return fa.Response(status_code=204)
 

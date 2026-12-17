@@ -2,51 +2,29 @@ import fastapi as fa
 import uuid
 from . import model
 from database.database import DataBase as db
-
-db = db("tokens", "tokens.db")
-
-db.init_db("""
-    CREATE TABLE IF NOT EXISTS tokens (
-        token TEXT PRIMARY KEY,
-        userId TEXT NOT NULL
-    );
-""")
+from .dbservice import TokensDbService
 
 class TokensService:
-    def __init__(self, tokens = []):
-        self.tokens = tokens
+    def __init__(self, db):
+        self.dbService = TokensDbService(db)
 
     async def root(self):
-        return await db.fastExec("""
-            SELECT * FROM USERS
-        """, returnsOneValue=False)
+        return await self.dbService.getAll()
 
     async def getByUserId(self, userId: str):
-        tokens = await db.fastExec("""
-            SELECT * FROM USERS
-            WHERE userId = ?
-        """, (userId,), returnsOneValue=False)
+        tokens = await self.dbService.getByUserId(userId)
         if tokens: return tokens
 
         raise fa.HTTPException(status_code=404)
         
     async def getByToken(self, token: str):
-        result = await db.fastExec("""
-            SELECT userId FROM tokens
-            WHERE token = ?
-        """, (token,))
+        result = await self.dbService.getByToken(token)
         return result["userId"] if result else None
 
     async def create(self, userId):
         token = model.Token.create()
-        await db.fastExec("""
-            INSERT INTO tokens (token, userId) 
-            VALUES (?, ?)
-        """, (token.token, userId), True)
+        await self.dbService.create(token, userId)
         return token.token
 
     async def delete(self, userId):
-        await db.fastExec("""
-            DELETE FROM tokens
-            WHERE userId = ?
-        """, (userId,), True)
+        await self.dbService.delete(userId)
