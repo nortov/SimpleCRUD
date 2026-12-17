@@ -2,12 +2,12 @@ import fastapi as fa
 from .service import UsersService
 from ..middleware.isAuthorized import isAuthorized
 from .schemas import UserPublic
-from .dbservice import db
+from database.database import GlobalDB as db
 
 users = []
 
 router = fa.APIRouter()
-usersService = UsersService(users, db)
+usersService = UsersService(db)
 
 router.add_api_route("/", usersService.root, methods=["GET"], response_model=list[UserPublic])
 router.add_api_route("/me", usersService.getMe, methods=["GET"], dependencies=[fa.Depends(isAuthorized)], response_model=UserPublic)

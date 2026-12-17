@@ -29,3 +29,5 @@ class DataBase:
 
         conn.close()
         return exec
+
+GlobalDB = DataBase("crud", "crud.db")

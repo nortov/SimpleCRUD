@@ -2,19 +2,17 @@ import fastapi as fa
 import uuid
 from . import model
 from ..tokens.service import TokensService
-from ..tokens.dbservice import db as tokenDb
 import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
-import database.database as db
+from database.database import GlobalDB as db
 
 from .dbservice import UsersDbService
 
-tokensService = TokensService(tokenDb)
+tokensService = TokensService(db)
 hasher = pwdlib.PasswordHash.recommended()
 
 class UsersService:
-    def __init__(self, users, db):
-        self.users = users
+    def __init__(self, db):
         self.db = db
         self.dbService = UsersDbService(db)
 
