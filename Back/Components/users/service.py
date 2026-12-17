@@ -5,6 +5,7 @@ from ..tokens.service import TokensService
 import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
 import database.database as db
+from .dbservice import UsersDbService
 
 tokensService = TokensService([])
 hasher = pwdlib.PasswordHash.recommended()
@@ -22,41 +23,35 @@ db.init_db("""
 """)
 
 class UsersService:
-    def __init__(self, users):
+    def __init__(self, users, db):
         self.users = users
+        self.db = db
+        self.dbService = UsersDbService(db)
 
-    def root(self):
-        return db.fastExec("""
-            SELECT * FROM USERS
-        """, returnsOneValue=False)
+    async def root(self):
+        return await self.dbService.getAll()
 
-    def getById(self, id: str, legacy = False, raiseException = True):
-        user = db.fastExec("""
-            SELECT * FROM USERS
-            WHERE id = ?
-        """, (id,))
+    async def getById(self, id: str, legacy = False, raiseException = True):
+        user = await self.dbService.getById(id)
 
         if user: return model.User.newInit(user)
 
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
 
-    def getByName(self, name: str, legacy = False, raiseException = True):
-        user = db.fastExec("""
-            SELECT * FROM USERS
-            WHERE LOWER(name) = LOWER(?)
-        """, (name,))
+    async def getByName(self, name: str, legacy = False, raiseException = True):
+        user = await self.dbService.getByName(name)
         
         if user: return model.User.newInit(user)
 
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
 
-    def getMe(self, req: fa.Request):
-        return self.getById(req.state.userId)
+    async def getMe(self, req: fa.Request):
+        return await self.getById(req.state.userId)
 
-    def universalGet (self, value: str):
-        result = self.getById(value, raiseException = False) or self.getByName(value, raiseException = False)
+    async def universalGet (self, value: str):
+        result = await self.getById(value, raiseException = False) or await self.getByName(value, raiseException = False)
         if result: return result
         raise fa.HTTPException(status_code=404)
 
@@ -68,26 +63,17 @@ class UsersService:
         
         user = model.User.create(data["name"], hasher.hash(data["password"]))
 
-        
-        await tokensService.create(user.id)
+        await self.dbService.create(user)
 
-        db.fastExec(
-            """
-            INSERT INTO users (id, name, password)
-            VALUES (?, ?, ?)
-            """,
-            (str(user.id), user.name, user.password), True
-        )
-
-        token = await tokensService.create(user.id)
+        token = tokensService.create(user.id)
 
         res.set_cookie(key="token", value=token)
 
-        return self.getById(user.id)
+        return await self.getById(user.id)
 
     async def login(self, data: UserLogin, res: fa.Response):
         data = data.model_dump()
-        user = self.getByName(data["name"])
+        user = await self.getByName(data["name"])
 
         if not hasher.verify(data["password"], user.password): 
             raise fa.HTTPException(status_code=403)
@@ -104,7 +90,7 @@ class UsersService:
 
     async def patch(self, req: fa.Request, data: UserPatch):
         data = data.model_dump()
-        user = self.getById(req.state.userId)
+        user = await self.getById(req.state.userId)
 
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
 
@@ -115,22 +101,13 @@ class UsersService:
                 data["password"] = hasher.hash(data["password"])
 
         if user.update(data):
-            db.fastExec(
-                """
-                    UPDATE USERS
-                    SET name = ?,
-                        password = ?,
-                        updatedAt = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                """,
-                (user.name, user.password, user.id), True
-            )
+            await self.dbService.update(user)
 
         print(str(req.cookies.get("token")))
-        return self.getById(req.state.userId)
+        return await self.getById(req.state.userId)
 
     async def delete(self, deletingWhat, req: fa.Request):
-        user = self.getById(req.state.userId)
+        user = await self.getById(req.state.userId)
 
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
 
@@ -139,10 +116,7 @@ class UsersService:
             return fa.Response(status_code=204)
 
         if deletingWhat == "user":
-            db.fastExec("""
-                DELETE FROM USERS
-                WHERE id = ?
-            """, (user.id,), needCommit=True)
+            await self.dbService.delete(user)
             tokensService.delete(user.id)
             return fa.Response(status_code=204)
 
