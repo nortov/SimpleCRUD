@@ -5,10 +5,11 @@ import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
 from .dbservice import UsersDbService
 from database.database import *
+from ..tokens.model import Token
 
 User = model.User
 
-tokensService = TokensService([])
+tokensService = TokensService(session, Token)
 hasher = pwdlib.PasswordHash.recommended()
 
 class UsersService:
@@ -70,7 +71,7 @@ class UsersService:
         if not hasher.verify(data["password"], user.password): 
             raise fa.HTTPException(status_code=403)
 
-        token = tokensService.create(user.id)
+        token = await tokensService.create(user.id)
 
         res.set_cookie(key="token", value=token)
         return token

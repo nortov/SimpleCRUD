@@ -2,39 +2,37 @@ import fastapi as fa
 import uuid
 from . import model
 from database.database import *
+from .dbservice import TokensDbService
 
 Token = model.Token
 
 class TokensService:
-    def __init__(self, tokens = []):
-        self.tokens = tokens
+    def __init__(self, session, model):
+        self.dbService = TokensDbService(session, model)
 
-    def root(self):
-        return session.query(Token).all()
+    async def root(self):
+        return await self.dbService.getAll()
 
-    def getByUserId(self, userId: str):
-        token = session.query(Token).filter_by(userId=userId).all()
+    async def getByUserId(self, userId: str):
+        token = await self.dbService.getByUserId(userId)
         if token: return token
 
         raise fa.HTTPException(status_code=404)
         
-    def getByToken(self, token: str, returns404 = False):
-        token = session.query(Token).filter_by(token=token).first()
+    async def getByToken(self, token: str, returns404 = False):
+        token = await self.dbService.getByToken(token)
         if token: return token.userId
         
         if returns404: raise fa.HTTPException(status_code=404)
         return False
 
-    def create(self, userId):
+    async def create(self, userId):
         token = model.Token.create(userId)
-        session.add(token)
-        session.commit()
+        await self.dbService.create(token)
         return token.token
 
-    def delete(self, userId):
+    async def delete(self, userId):
         tokens = self.getByUserId(userId)
-
-        for token in tokens:
-            session.delete(token)
+        await self.dbService.delete(tokens)
 
         session.commit()

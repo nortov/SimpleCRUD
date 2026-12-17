@@ -1,10 +1,10 @@
 import fastapi as fa
 from ..users.service import tokensService
 
-def isAuthorized(req: fa.Request, res: fa.Response):
+async def isAuthorized(req: fa.Request, res: fa.Response):
     tokenOne = req.headers.get("authorization") or req.cookies.get("token")
 
-    uid = tokensService.getByToken(tokenOne)
+    uid = await tokensService.getByToken(tokenOne)
     
     if not tokenOne or not uid:
         raise fa.HTTPException(status_code=401)
