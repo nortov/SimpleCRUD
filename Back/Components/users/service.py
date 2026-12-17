@@ -2,12 +2,14 @@ import fastapi as fa
 import uuid
 from . import model
 from ..tokens.service import TokensService
+from ..tokens.dbservice import db as tokenDb
 import pwdlib
 from .schemas import UserCreate, UserLogin, UserPatch
 import database.database as db
+
 from .dbservice import UsersDbService
 
-tokensService = TokensService([])
+tokensService = TokensService(tokenDb)
 hasher = pwdlib.PasswordHash.recommended()
 
 class UsersService:
@@ -29,6 +31,7 @@ class UsersService:
 
     async def getByName(self, name: str, legacy = False, raiseException = True):
         user = await self.dbService.getByName(name)
+        print(user)
         
         if user: return model.User.newInit(user)
 
@@ -46,7 +49,7 @@ class UsersService:
     async def create(self, data: UserCreate, res: fa.Response):
         data = data.model_dump()
 
-        if self.getByName(data["name"], True):
+        if await self.getByName(data["name"], True):
             raise fa.HTTPException(status_code=409, detail = "Already exists")
         
         user = model.User.create(data["name"], hasher.hash(data["password"]))
@@ -66,7 +69,7 @@ class UsersService:
         if not hasher.verify(data["password"], user.password): 
             raise fa.HTTPException(status_code=403)
 
-        token = tokensService.create(user.id)
+        token = await tokensService.create(user.id)
 
         res.set_cookie(key="token", value=token)
         return token

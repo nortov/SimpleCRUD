@@ -4,7 +4,7 @@ from ..users.service import tokensService
 async def isAuthorized(req: fa.Request):
     tokenOne = req.cookies.get("token") or req.headers.get("authorization")
 
-    uid = tokensService.getByToken(tokenOne)
+    uid = await tokensService.getByToken(tokenOne)
     print(uid)
     
     if not tokenOne or not uid:
