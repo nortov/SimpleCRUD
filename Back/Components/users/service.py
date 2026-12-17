@@ -10,18 +10,6 @@ from .dbservice import UsersDbService
 tokensService = TokensService([])
 hasher = pwdlib.PasswordHash.recommended()
 
-db = db.DataBase("users", "users.db")
-
-db.init_db("""
-    CREATE TABLE IF NOT EXISTS users (
-        id TEXT PRIMARY KEY,
-        name TEXT UNIQUE NOT NULL,
-        password TEXT NOT NULL,
-        createdAt TEXT DEFAULT CURRENT_TIMESTAMP,
-        updatedAt TEXT DEFAULT CURRENT_TIMESTAMP
-    )
-""")
-
 class UsersService:
     def __init__(self, users, db):
         self.users = users

@@ -1,8 +1,8 @@
 import fastapi as fa
 from ..users.service import tokensService
 
-async def isAuthorized(req: fa.Request, res: fa.Response):
-    tokenOne = req.headers.get("authorization") or req.cookies.get("token")
+async def isAuthorized(req: fa.Request):
+    tokenOne = req.cookies.get("token") or req.headers.get("authorization")
 
     uid = tokensService.getByToken(tokenOne)
     print(uid)
