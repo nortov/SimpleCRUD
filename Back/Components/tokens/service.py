@@ -5,36 +5,45 @@ from database.database import *
 
 Token = model.Token
 
+def getTokensService(
+    session: AsyncSession = fa.Depends(getSession)
+    ):
+    return TokensService(session)
+
 class TokensService:
-    def __init__(self, tokens = []):
-        self.tokens = tokens
+    def __init__(self, session):
+        self.session = session
 
-    def root(self):
-        return session.query(Token).all()
+    async def root(self):
+        result = await self.session.scalars(select(Token))
+        tokens = result.all()
+        return tokens
 
-    def getByUserId(self, userId: str):
-        token = session.query(Token).filter_by(userId=userId).all()
-        if token: return token
+    async def getByUserId(self, userId: str):
+        token = await self.session.scalars(
+            select(Token).where(Token.userId == userId)
+        )
+        if token: return token.one_or_none
 
         raise fa.HTTPException(status_code=404)
         
-    def getByToken(self, token: str, returns404 = False):
-        token = session.query(Token).filter_by(token=token).first()
+    async def getByToken(self, token: str, returns404 = False):
+        token = await self.session.get(Token, token)
         if token: return token.userId
         
         if returns404: raise fa.HTTPException(status_code=404)
         return False
 
-    def create(self, userId):
+    async def create(self, userId):
         token = model.Token.create(userId)
-        session.add(token)
-        session.commit()
+        self.session.add(token)
+        await self.session.commit()
         return token.token
 
-    def delete(self, userId):
-        tokens = self.getByUserId(userId)
+    async def delete(self, userId):
+        tokens = await self.getByUserId(userId)
 
         for token in tokens:
-            session.delete(token)
+            await self.session.delete(token)
 
-        session.commit()
+        await self.session.commit()

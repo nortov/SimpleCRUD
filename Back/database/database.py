@@ -5,7 +5,9 @@ from sqlalchemy.ext.asyncio import *
 
 Base = declarative_base()
 engine = create_async_engine("sqlite+aiosqlite:///crud.db")
-Session = async_sessionmaker(bind=engine)
+Session = async_sessionmaker(
+    bind=engine,
+    expire_on_commit=False)
 
 async def getSession():
     async with Session() as session:

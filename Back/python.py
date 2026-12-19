@@ -6,7 +6,7 @@ from database.database import *
 def main(
     dropDbWhenStarts: bool = False, 
     cors: bool = True, 
-    originsCors: list = ["http://localhost:5173"]
+    originsCors: list = ["http://localhost:5173"],
     ):
     app = fa.FastAPI()
     
@@ -23,4 +23,4 @@ def main(
     app.include_router(router, prefix="/api/users")
     return app
 
-app = main(dropDbWhenStarts=False, cors=True)
+app = main(dropDbWhenStarts=True)
