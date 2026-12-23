@@ -2,6 +2,7 @@ import fastapi as fa
 import uuid
 from . import model
 from database.database import *
+from .dbService import TokensDbService
 
 Token = model.Token
 
@@ -13,22 +14,19 @@ def getTokensService(
 class TokensService:
     def __init__(self, session):
         self.session = session
+        self.dbService = TokensDbService(self.session, Token)
 
     async def root(self):
-        result = await self.session.scalars(select(Token))
-        tokens = result.all()
-        return tokens
+        return await self.dbService.getAll()
 
     async def getByUserId(self, userId: str):
-        result = await self.session.scalars(
-            select(Token).where(Token.userId == userId)
-        )
-        if result: return result.all()
+        token = await self.dbService.getByUserId(userId)
+        if token: return token
 
         raise fa.HTTPException(status_code=404)
         
     async def getByToken(self, token: str, returns404 = False):
-        token = await self.session.get(Token, token)
+        token = await self.dbService.getByToken(token)
         if token: return token.userId
         
         if returns404: raise fa.HTTPException(status_code=404)
@@ -36,14 +34,11 @@ class TokensService:
 
     async def create(self, userId):
         token = model.Token.create(userId)
-        self.session.add(token)
-        await self.session.commit()
+        await self.dbService.create(token)
         return token.token
 
     async def delete(self, userId):
-        tokens = await self.getByUserId(userId)
+        tokens = self.getByUserId(userId)
+        await self.dbService.delete(tokens)
 
-        for token in tokens:
-            await self.session.delete(token)
-
-        await self.session.commit()
+        session.commit()
