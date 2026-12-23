@@ -5,6 +5,7 @@ from ..tokens.service import TokensService, getTokensService
 import pwdlib
 from .schemas import UserUpdate, UserLogin
 from database.database import *
+from .dbService import UsersDbService
 
 User = model.User
 
@@ -20,14 +21,11 @@ class UsersService:
     def __init__(self, session, tokensService):
         self.session = session
         self.tokensService = tokensService
+        self.dbService = UsersDbService(self.session)
 
     async def root(self, limit: int = 50):
-        if limit <= 0: raise fa.HTTPException(status_code=400)
-        if limit > 100: raise fa.HTTPException(status_code=400)
-
-        result = await self.session.scalars(select(User))
-        users = result.all()
-        return users
+        print(2**31-1)
+        return await self.dbService.getAll()
 
     async def getById(
         self,
@@ -35,18 +33,15 @@ class UsersService:
         legacy = False,
         raiseException = True
         ):
-        user = await self.session.get(User, userId)
 
+        user = await self.dbService.getById(userId)
         if user: return user
 
         if legacy: return False
         if raiseException: raise fa.HTTPException(status_code=404)
 
     async def getByName(self, userName: str, legacy = False, raiseException = True):
-        user = await self.session.scalars(
-            select(User).where(User.name == userName)
-        )
-        user = user.one_or_none()
+        user = await self.dbService.getByName(userName)
         if user: return user
 
         if legacy: return False
@@ -68,10 +63,7 @@ class UsersService:
             raise fa.HTTPException(status_code=409, detail = "Already exists")
         
         user = model.User.create(data["name"], hasher.hash(data["password"]))
-
-        self.session.add(user)
-        await self.session.commit()
-        await self.session.refresh(user)
+        await self.dbService.create(user)
 
         token = await self.tokensService.create(user.id)
 
@@ -113,8 +105,7 @@ class UsersService:
                 data["password"] = hasher.hash(data["password"])
 
         if user.update(data):
-            await self.session.commit()
-            await self.session.refresh(user)
+            await self.dbService.update(user)
 
         print(str(req.cookies.get("token")))
         return user
@@ -125,15 +116,11 @@ class UsersService:
         if user.id != req.state.userId: raise fa.HTTPException(status_code=403)
 
         if deletingWhat == "tokens":
-            await self.session.execute(
-                delete(Token).where(Token.userId == user.id)
-            )
-            await self.session.commit()
+            await self.tokensService.delete(user.id)
             return fa.Response(status_code=204)
 
         if deletingWhat == "user":
-            await self.session.delete(user)
-            await self.session.commit()
+            await self.dbService.delete(user)
             return fa.Response(status_code=204)
 
         await self.session.commit()

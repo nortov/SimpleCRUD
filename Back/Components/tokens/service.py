@@ -20,10 +20,10 @@ class TokensService:
         return tokens
 
     async def getByUserId(self, userId: str):
-        token = await self.session.scalars(
+        result = await self.session.scalars(
             select(Token).where(Token.userId == userId)
         )
-        if token: return token.one_or_none
+        if result: return result.all()
 
         raise fa.HTTPException(status_code=404)
         
